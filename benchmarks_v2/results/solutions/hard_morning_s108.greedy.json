@@ -1,0 +1,325 @@
+{
+  "routes": [
+    {
+      "truck_id": "v0",
+      "stops": [
+        {
+          "station_id": "s038",
+          "pickup": 4
+        },
+        {
+          "station_id": "s011",
+          "drop": 4
+        },
+        {
+          "station_id": "s031",
+          "pickup": 1
+        },
+        {
+          "station_id": "s029",
+          "drop": 1
+        },
+        {
+          "station_id": "s049",
+          "pickup": 2
+        },
+        {
+          "station_id": "s047",
+          "drop": 2
+        },
+        {
+          "station_id": "s050",
+          "pickup": 3
+        },
+        {
+          "station_id": "s041",
+          "drop": 3
+        },
+        {
+          "station_id": "s043",
+          "pickup": 1
+        },
+        {
+          "station_id": "s046",
+          "drop": 1
+        },
+        {
+          "station_id": "s044",
+          "pickup": 1
+        },
+        {
+          "station_id": "s008",
+          "drop": 1
+        },
+        {
+          "station_id": "s051",
+          "pickup": 1
+        },
+        {
+          "station_id": "s048",
+          "drop": 1
+        }
+      ]
+    },
+    {
+      "truck_id": "v1",
+      "stops": [
+        {
+          "station_id": "s032",
+          "pickup": 3
+        },
+        {
+          "station_id": "s030",
+          "drop": 3
+        },
+        {
+          "station_id": "s023",
+          "pickup": 3
+        },
+        {
+          "station_id": "s003",
+          "drop": 3
+        },
+        {
+          "station_id": "s015",
+          "pickup": 2
+        },
+        {
+          "station_id": "s007",
+          "drop": 2
+        },
+        {
+          "station_id": "s027",
+          "pickup": 2
+        },
+        {
+          "station_id": "s034",
+          "drop": 2
+        },
+        {
+          "station_id": "s016",
+          "pickup": 2
+        },
+        {
+          "station_id": "s006",
+          "drop": 2
+        },
+        {
+          "station_id": "s037",
+          "pickup": 2
+        },
+        {
+          "station_id": "s046",
+          "drop": 2
+        },
+        {
+          "station_id": "s050",
+          "pickup": 1
+        },
+        {
+          "station_id": "s001",
+          "drop": 1
+        }
+      ]
+    },
+    {
+      "truck_id": "v2",
+      "stops": [
+        {
+          "station_id": "s028",
+          "pickup": 3
+        },
+        {
+          "station_id": "s030",
+          "drop": 3
+        },
+        {
+          "station_id": "s022",
+          "pickup": 1
+        },
+        {
+          "station_id": "s003",
+          "drop": 1
+        },
+        {
+          "station_id": "s021",
+          "pickup": 1
+        },
+        {
+          "station_id": "s029",
+          "drop": 1
+        },
+        {
+          "station_id": "s027",
+          "pickup": 1
+        },
+        {
+          "station_id": "s045",
+          "drop": 1
+        },
+        {
+          "station_id": "s037",
+          "pickup": 2
+        },
+        {
+          "station_id": "s014",
+          "drop": 2
+        },
+        {
+          "station_id": "s005",
+          "pickup": 2
+        },
+        {
+          "station_id": "s019",
+          "drop": 2
+        },
+        {
+          "station_id": "s051",
+          "pickup": 1
+        },
+        {
+          "station_id": "s026",
+          "drop": 1
+        }
+      ]
+    },
+    {
+      "truck_id": "v3",
+      "stops": [
+        {
+          "station_id": "s000",
+          "pickup": 1
+        },
+        {
+          "station_id": "s002",
+          "drop": 1
+        },
+        {
+          "station_id": "s012",
+          "pickup": 1
+        },
+        {
+          "station_id": "s011",
+          "drop": 1
+        },
+        {
+          "station_id": "s022",
+          "pickup": 2
+        },
+        {
+          "station_id": "s029",
+          "drop": 2
+        },
+        {
+          "station_id": "s035",
+          "pickup": 2
+        },
+        {
+          "station_id": "s034",
+          "drop": 2
+        },
+        {
+          "station_id": "s039",
+          "pickup": 3
+        },
+        {
+          "station_id": "s045",
+          "drop": 3
+        },
+        {
+          "station_id": "s031",
+          "pickup": 1
+        },
+        {
+          "station_id": "s014",
+          "drop": 1
+        },
+        {
+          "station_id": "s018",
+          "pickup": 2
+        },
+        {
+          "station_id": "s013",
+          "drop": 2
+        },
+        {
+          "station_id": "s044",
+          "pickup": 1
+        },
+        {
+          "station_id": "s020",
+          "drop": 1
+        }
+      ]
+    },
+    {
+      "truck_id": "v4",
+      "stops": [
+        {
+          "station_id": "s009",
+          "pickup": 4
+        },
+        {
+          "station_id": "s002",
+          "drop": 4
+        },
+        {
+          "station_id": "s004",
+          "pickup": 1
+        },
+        {
+          "station_id": "s003",
+          "drop": 1
+        },
+        {
+          "station_id": "s016",
+          "pickup": 2
+        },
+        {
+          "station_id": "s007",
+          "drop": 2
+        },
+        {
+          "station_id": "s033",
+          "pickup": 2
+        },
+        {
+          "station_id": "s047",
+          "drop": 2
+        },
+        {
+          "station_id": "s049",
+          "pickup": 1
+        },
+        {
+          "station_id": "s006",
+          "drop": 1
+        },
+        {
+          "station_id": "s043",
+          "pickup": 2
+        },
+        {
+          "station_id": "s036",
+          "drop": 2
+        },
+        {
+          "station_id": "s044",
+          "pickup": 1
+        },
+        {
+          "station_id": "s017",
+          "drop": 1
+        },
+        {
+          "station_id": "s051",
+          "pickup": 1
+        },
+        {
+          "station_id": "s040",
+          "drop": 1
+        }
+      ]
+    }
+  ]
+}

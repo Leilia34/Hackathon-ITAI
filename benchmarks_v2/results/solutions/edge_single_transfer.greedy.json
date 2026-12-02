@@ -1,0 +1,17 @@
+{
+  "routes": [
+    {
+      "truck_id": "v0",
+      "stops": [
+        {
+          "station_id": "a",
+          "pickup": 6
+        },
+        {
+          "station_id": "d",
+          "drop": 6
+        }
+      ]
+    }
+  ]
+}
