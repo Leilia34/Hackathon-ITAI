@@ -4,6 +4,9 @@ Replays a stop plan in time order exactly like benchmarks_v2/benchmark.py
 (same event ordering, same closure rule), but chooses the roads itself and
 returns a solution with explicit edge_ids plus a reroute log.
 
+Public entry point: solution, reroute_log = simulate(case, solution),
+where reroute_log == {"reroutes": [...]}.
+
 Pathfinding comes from pathfinding.find_path(case, source, target, closed),
 which returns a PathResult (use .edge_ids) or None.
 """
@@ -19,7 +22,7 @@ EPS = 1e-9
 # --------------------------------------------------------------------------
 # Simulation
 # --------------------------------------------------------------------------
-def simulate(case, plan, find_path=find_path):
+def _simulate(case, plan, find_path=find_path):
     """plan = {"routes": [{"truck_id":..., "stops":[{station_id,pickup,drop}]}]}
     Returns dict: solution, reroutes, metrics."""
     period = case["period"]
@@ -122,13 +125,27 @@ def simulate(case, plan, find_path=find_path):
     return {"solution": solution, "reroutes": reroutes, "metrics": metrics}
 
 
-def simulator(case, optimized):
-    """Entry point for main.py: solution, reroute_log = simulator(case, optimized)"""
-    result = simulate(case, optimized)
-    return result["solution"], result["reroutes"]
+def simulate(case, solution):
+    """Entry point for main.py:
+
+        solution, reroute_log = simulate(case, solution)
+
+    Returns the solution with explicit edge_ids and {"reroutes": [...]}.
+    Metrics stay available via simulate_detailed()."""
+    result = _simulate(case, solution)
+    return result["solution"], {"reroutes": result["reroutes"]}
+
+
+def simulate_detailed(case, plan):
+    """Full result: {"solution": ..., "reroutes": ..., "metrics": ...}."""
+    return _simulate(case, plan)
 
 
 def write_outputs(result, solution_path):
+    """Accepts the detailed dict or a (solution, reroute_log) pair."""
+    if isinstance(result, tuple):
+        solution, reroute_log = result
+        result = {"solution": solution, "reroutes": reroute_log["reroutes"]}
     with open(solution_path, "w", encoding="utf-8") as f:
         json.dump(result["solution"], f, ensure_ascii=False, indent=2)
     log_path = solution_path[:-5] + ".reroutes.json" if solution_path.endswith(".json") \
@@ -145,7 +162,7 @@ if __name__ == "__main__":
         case = json.load(f)
     with open(sys.argv[2], encoding="utf-8") as f:
         plan = json.load(f)
-    res = simulate(case, plan)
+    res = simulate_detailed(case, plan)
     log = write_outputs(res, sys.argv[3])
     print(json.dumps(res["metrics"], indent=2))
     print("wrote", sys.argv[3], "and", log)
