@@ -4,60 +4,22 @@ Replays a stop plan in time order exactly like benchmarks_v2/benchmark.py
 (same event ordering, same closure rule), but chooses the roads itself and
 returns a solution with explicit edge_ids plus a reroute log.
 
-Pathfinding is injectable:
-    find_path(case, source, target, closed) -> (edge_ids, minutes, km) | None
-Replace `fastest_path` with pathfinding.py's function when it is ready.
+Pathfinding comes from pathfinding.find_path(case, source, target, closed),
+which returns a PathResult (use .edge_ids) or None.
 """
 import json
-import math
 import sys
-from collections import defaultdict
 from heapq import heappop, heappush
+
+from pathfinding import find_path
 
 EPS = 1e-9
 
 
 # --------------------------------------------------------------------------
-# Temporary pathfinding stub (same tie-breaking as the evaluator's router)
-# --------------------------------------------------------------------------
-def fastest_path(case, source, target, closed=frozenset()):
-    """Uniform-Cost Search: expands the cheapest node first by g(n) = travel
-    minutes (ties broken by km), skipping closed edges. Returns
-    (edge_ids, minutes, km) or None if the target is unreachable."""
-    period = case["period"]
-    outgoing = defaultdict(list)
-    for e in case["edges"]:
-        outgoing[e["from"]].append(e)
-    queue = [(0.0, 0.0, source)]
-    best = {source: (0.0, 0.0)}
-    parent = {}
-    while queue:
-        minutes, km, node = heappop(queue)
-        if (minutes, km) != best[node]:
-            continue
-        if node == target:
-            route = []
-            while node != source:
-                edge = parent[node]
-                route.append(edge["id"])
-                node = edge["from"]
-            return tuple(reversed(route)), minutes, km
-        for e in outgoing[node]:
-            if e["id"] in closed:
-                continue
-            nxt = e["to"]
-            cost = (minutes + e["travel_minutes"][period], km + e["distance_km"])
-            if cost < best.get(nxt, (math.inf, math.inf)):
-                best[nxt] = cost
-                parent[nxt] = e
-                heappush(queue, (*cost, nxt))
-    return None
-
-
-# --------------------------------------------------------------------------
 # Simulation
 # --------------------------------------------------------------------------
-def simulate(case, plan, find_path=fastest_path):
+def simulate(case, plan, find_path=find_path):
     """plan = {"routes": [{"truck_id":..., "stops":[{station_id,pickup,drop}]}]}
     Returns dict: solution, reroutes, metrics."""
     period = case["period"]
@@ -107,7 +69,7 @@ def simulate(case, plan, find_path=fastest_path):
                     if found is None:
                         st["unserved"] = [s["station_id"] for s in stops[st["idx"]:]]
                         break
-                    route = list(found[0])
+                    route = list(found.edge_ids)
                     if replanned:
                         reroutes.append({
                             "at_minute": round(minute, 6), "truck_id": tid,
@@ -158,6 +120,12 @@ def simulate(case, plan, find_path=fastest_path):
                                        for s in states.values()),
     }
     return {"solution": solution, "reroutes": reroutes, "metrics": metrics}
+
+
+def simulator(case, optimized):
+    """Entry point for main.py: solution, reroute_log = simulator(case, optimized)"""
+    result = simulate(case, optimized)
+    return result["solution"], result["reroutes"]
 
 
 def write_outputs(result, solution_path):
