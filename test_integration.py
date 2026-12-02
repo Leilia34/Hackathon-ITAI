@@ -1,11 +1,12 @@
 """Integration tests with the official evaluator and isolated test doubles."""
 
+from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
 from benchmarks_v2.benchmark import evaluate, greedy
-from main import main, read_json, solve, solve_reference
+from main import main, normalize_simulation_result, read_json, solve, solve_reference
 
 ROOT = Path(__file__).resolve().parent
 CASE = ROOT / "benchmarks_v2/cases/edge_closure_detour.json"
@@ -64,6 +65,21 @@ class IntegrationTests(unittest.TestCase):
             solve(self.case, allocator=greedy, optimizer=lambda c, s: s,
                   simulator=lambda c, s: (s, {"reroutes": []}))
 
+    def test_simulation_return_formats(self):
+        solution = {"routes": []}
+        for result in (
+            {"solution": solution, "reroutes": [], "metrics": {}},
+            (solution, []),
+            (solution, {"reroutes": []}),
+        ):
+            with self.subTest(result=result):
+                self.assertEqual(normalize_simulation_result(result),
+                                 (solution, {"reroutes": []}))
+
+    def test_bad_simulation_return(self):
+        with self.assertRaises(ValueError):
+            normalize_simulation_result(({"routes": []}, {"wrong": []}))
+
     def test_reference_cli_outputs(self):
         with TemporaryDirectory() as folder:
             self.assertEqual(main([str(CASE), "--reference", "--output-dir", folder]), 0)
@@ -77,6 +93,30 @@ class IntegrationTests(unittest.TestCase):
                              optimizer=lambda c, s: s,
                              simulator=lambda c, s: (s, {"reroutes": []}))
         self.assertFalse(result["complete"])
+
+
+@unittest.skipUnless(all(find_spec(m) is not None for m in
+                         ("allocation", "optimization", "pathfinding", "simulation")),
+                     "Team modules not yet installed")
+class TeamPipelineTests(unittest.TestCase):
+    def test_real_team_edge_cases(self):
+        for path in sorted(CASE.parent.glob("edge*.json")):
+            with self.subTest(case=path.name):
+                _, log, result = solve(read_json(path))
+                self.assertTrue(result["complete"])
+                self.assertEqual(result["unmet_target"], 0)
+                self.assertIsInstance(log["reroutes"], list)
+
+    def test_real_team_dynamic_detour(self):
+        _, log, result = solve(read_json(CASE))
+        self.assertTrue(result["complete"])
+        self.assertAlmostEqual(result["distance_km"], 4.9)
+        self.assertAlmostEqual(result["makespan_minutes"], 8)
+        self.assertEqual(len(log["reroutes"]), 1)
+        reroute = log["reroutes"][0]
+        self.assertEqual(reroute["node_id"], "X")
+        self.assertAlmostEqual(reroute["at_minute"], 2.0)
+        self.assertEqual(reroute["new_edge_ids"], ["X_C", "C_D"])
 
 
 if __name__ == "__main__":
