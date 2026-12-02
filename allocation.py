@@ -1,207 +1,167 @@
+"""
+allocation.py - initial greedy, capacity-aware allocation plan.
 
+Public API:
+    allocate(case) -> {"routes": [...]}
+    validate(case, solution) -> ValidationResult
+
+The allocator creates station stops only. It does not plan around future road
+closures and does not include edge_ids; simulation is responsible for routing
+details and dynamic replanning.
+"""
 from __future__ import annotations
 
-import heapq
-import math
 from dataclasses import dataclass, field
+
+from pathfinding import find_path
 
 EPS = 1e-9
 
 
-# Path finding (built-in fallback with the UML signature)
-@dataclass(frozen=True)
-class PathResult:
-    edge_ids: tuple
-    distance_km: float
-    travel_minutes: float
-
-
-def _make_fallback_finder(case):
-    period = case["period"]
-    outgoing = {}
-    for edge in sorted(case["edges"], key=lambda e: e["id"]):
-        outgoing.setdefault(edge["from"], []).append(edge)
-
-    def find_path(case_, start, goal, closed_edges=frozenset(), cost_mode="time"):
-        # cost_mode "time": fastest path (ties: shorter km); "distance": the opposite
-        def cost(edge):
-            minutes, km = edge["travel_minutes"][period], edge["distance_km"]
-            return (minutes, km) if cost_mode == "time" else (km, minutes)
-
-        best = {start: (0.0, 0.0)}
-        parent = {}
-        queue = [(0.0, 0.0, start)]
-        while queue:
-            a, b, node = heapq.heappop(queue)
-            if (a, b) != best[node]:
-                continue
-            if node == goal:
-                route = []
-                while node != start:
-                    edge = parent[node]
-                    route.append(edge)
-                    node = edge["from"]
-                route.reverse()
-                return PathResult(
-                    tuple(e["id"] for e in route),
-                    sum(e["distance_km"] for e in route),
-                    sum(e["travel_minutes"][period] for e in route),
-                )
-            for edge in outgoing.get(node, ()):
-                if edge["id"] in closed_edges:
-                    continue
-                ca, cb = cost(edge)
-                new = (a + ca, b + cb)
-                nxt = edge["to"]
-                if new < best.get(nxt, (math.inf, math.inf)):
-                    best[nxt] = new
-                    parent[nxt] = edge
-                    heapq.heappush(queue, (*new, nxt))
-        return None
-
-    return find_path
-
-
-def _get_finder(case):
-    try:  # team module, when it exists
-        from pathfinding import find_path as team_find_path
-        return team_find_path
-    except ImportError:
-        return _make_fallback_finder(case)
-
-# Shared helper: legs that respect closure times
 class _Legs:
+    """Small adapter around Liubov's shared pathfinding implementation."""
+
     def __init__(self, case):
         self.case = case
-        self.period = case["period"]
         self.deadline = case["deadline_minutes"]
-        self.edges = {e["id"]: e for e in case["edges"]}
-        self.node_of = {s["id"]: s["node_id"] for s in case["stations"]}
-        self.events = sorted(case.get("events", []), key=lambda e: e["at_minute"])
-        self.all_closable = {i for e in self.events for i in e["edge_ids"]}
-        self._find = _get_finder(case)
+        self.period = case["period"]
+        self.edges = {edge["id"]: edge for edge in case["edges"]}
+        self.node_of = {station["id"]: station["node_id"] for station in case["stations"]}
         self._cache = {}
 
-    def closed_at(self, minute):
-        closed = set()
-        for event in self.events:
-            if event["at_minute"] <= minute + EPS:
-                closed.update(event["edge_ids"])
-        return frozenset(closed)
-
-    def minutes(self, edge_id):
-        return self.edges[edge_id]["travel_minutes"][self.period]
-
-    def _first_closed_entry(self, edge_ids, start_minute):
-        now = start_minute
-        for edge_id in edge_ids:
-            if edge_id in self.closed_at(now):
-                return edge_id
-            now += self.minutes(edge_id)
-        return None
-
-    def leg(self, start, goal, start_minute):
-        """Fastest path that is open when it is entered, or None."""
-        extra = frozenset()
-        for _ in range(len(self.all_closable) + 2):
-            closed = self.closed_at(start_minute) | extra
-            key = (start, goal, closed)
-            if key not in self._cache:
-                self._cache[key] = self._find(self.case, start, goal, closed, "time")
-            result = self._cache[key]
-            if result is None:
-                return None
-            bad = self._first_closed_entry(result.edge_ids, start_minute)
-            if bad is None:
-                return result
-            extra = extra | {bad}
-        return None
+    def leg(self, start, goal):
+        """Return the fastest static path, or None if no path exists."""
+        key = (start, goal)
+        if key not in self._cache:
+            self._cache[key] = find_path(
+                self.case, start, goal, closed_edges=(), cost_mode="time"
+            )
+        return self._cache[key]
 
 
-# The allocation itself
 def allocate(case):
-    """Build an initial plan. Returns {"routes": [...]} (benchmark format)."""
+    """Build an initial greedy plan containing station stops only."""
     legs = _Legs(case)
     deadline = legs.deadline
-    stations = sorted(s["id"] for s in case["stations"])  # deterministic order
-    balance = {s["id"]: s["available"] - s["target"] for s in case["stations"]}
+    stations = sorted(station["id"] for station in case["stations"])
+    balance = {
+        station["id"]: station["available"] - station["target"]
+        for station in case["stations"]
+    }
+
     vans = [
-        {"id": t["id"], "node": t["start_node_id"], "load": t["initial_load"],
-         "cap": t["capacity"], "time": 0.0, "stops": []}
-        for t in sorted(case["trucks"], key=lambda t: t["id"])
+        {
+            "id": truck["id"],
+            "node": truck["start_node_id"],
+            "load": truck["initial_load"],
+            "cap": truck["capacity"],
+            "time": 0.0,
+            "stops": [],
+        }
+        for truck in sorted(case["trucks"], key=lambda truck: truck["id"])
     ]
 
     def reachable_deficit(node, minute):
-        """Can a loaded van still reach some deficit station before the deadline?"""
-        for sid in stations:
-            if balance[sid] < 0:
-                leg = legs.leg(node, legs.node_of[sid], minute)
+        """Check whether a loaded van can reach a deficit before the deadline."""
+        for station_id in stations:
+            if balance[station_id] < 0:
+                leg = legs.leg(node, legs.node_of[station_id])
                 if leg is not None and minute + leg.travel_minutes <= deadline + EPS:
                     return True
         return False
 
     def best_move(van):
         best = None
-        for sid in stations:
-            delta = balance[sid]
+
+        for station_id in stations:
+            delta = balance[station_id]
+
             if delta > 0 and van["load"] < van["cap"]:
-                kind, qty = "pickup", min(van["cap"] - van["load"], delta)
+                kind = "pickup"
+                quantity = min(van["cap"] - van["load"], delta)
             elif delta < 0 and van["load"] > 0:
-                kind, qty = "drop", min(van["load"], -delta)
+                kind = "drop"
+                quantity = min(van["load"], -delta)
             else:
                 continue
-            leg = legs.leg(van["node"], legs.node_of[sid], van["time"])
+
+            leg = legs.leg(van["node"], legs.node_of[station_id])
             if leg is None:
-                continue  # no feasible path: skip this station
+                continue
+
             arrival = van["time"] + leg.travel_minutes
             if arrival > deadline + EPS:
-                continue  # would break deadline_minutes
-            if kind == "pickup" and not reachable_deficit(legs.node_of[sid], arrival):
-                continue  # picking up here could never be delivered in time
-            key = (leg.travel_minutes, leg.distance_km, sid)
+                continue
+
+            if kind == "pickup" and not reachable_deficit(
+                legs.node_of[station_id], arrival
+            ):
+                continue
+
+            key = (leg.travel_minutes, leg.distance_km, station_id)
             if best is None or key < best[0]:
-                best = (key, sid, kind, qty, leg, arrival)
+                best = (key, station_id, kind, quantity, leg, arrival)
+
         return best
 
     while True:
         options = []
+
         for van in vans:
             move = best_move(van)
             if move is not None:
                 options.append((van["time"], van["id"], van, move))
+
         if not options:
             break
-        _, _, van, (_, sid, kind, qty, leg, arrival) = min(options, key=lambda o: (o[0], o[1]))
-        stop = {"station_id": sid, kind: qty, "edge_ids": list(leg.edge_ids)}
-        van["stops"].append(stop)
-        van["time"], van["node"] = arrival, legs.node_of[sid]
+
+        _, _, van, (_, station_id, kind, quantity, leg, arrival) = min(
+            options, key=lambda option: (option[0], option[1])
+        )
+
+        # edge_ids are deliberately omitted; simulation generates them later.
+        van["stops"].append({"station_id": station_id, kind: quantity})
+        van["time"] = arrival
+        van["node"] = legs.node_of[station_id]
+
         if kind == "pickup":
-            van["load"] += qty
-            balance[sid] -= qty
+            van["load"] += quantity
+            balance[station_id] -= quantity
         else:
-            van["load"] -= qty
-            balance[sid] += qty
+            van["load"] -= quantity
+            balance[station_id] += quantity
 
-    return {"routes": [{"truck_id": v["id"], "stops": v["stops"]} for v in vans if v["stops"]]}
+    return {
+        "routes": [
+            {"truck_id": van["id"], "stops": van["stops"]}
+            for van in vans
+            if van["stops"]
+        ]
+    }
 
 
-# Validation (independent replay; incomplete plans are NOT valid)
 @dataclass
 class ValidationResult:
-    feasible: bool                  # no rule is broken
-    complete: bool                  # targets reached, all stops served, vans empty
+    feasible: bool
+    complete: bool
     errors: list = field(default_factory=list)
     metrics: dict = field(default_factory=dict)
 
     @property
-    def ok(self):                   # valid AND complete
+    def ok(self):
         return self.feasible and self.complete
 
 
 def validate(case, solution):
+    """
+    Independently replay a station-stop plan using the shared pathfinder.
+
+    This validation is static: future road-closure events and edge_ids are not
+    part of the allocation plan. Dynamic routing belongs to simulation.
+    """
     legs = _Legs(case)
-    stations = {s["id"]: s for s in case["stations"]}
-    trucks = {t["id"]: t for t in case["trucks"]}
+    stations = {station["id"]: station for station in case["stations"]}
+    trucks = {truck["id"]: truck for truck in case["trucks"]}
     errors = []
 
     def fail(message):
@@ -210,65 +170,110 @@ def validate(case, solution):
 
     if not isinstance(solution, dict) or set(solution) != {"routes"}:
         return fail("solution must contain only 'routes'")
-    seen, timelines, unserved = set(), [], False
-    for route in solution["routes"]:
-        if set(route) != {"truck_id", "stops"}:
-            return fail("route must contain only truck_id and stops")
-        tid = route["truck_id"]
-        if tid not in trucks or tid in seen:
-            return fail(f"unknown or repeated truck {tid}")
-        seen.add(tid)
-        node, now, load, km = trucks[tid]["start_node_id"], 0.0, trucks[tid]["initial_load"], 0.0
-        for index, stop in enumerate(route["stops"]):
-            if set(stop) - {"station_id", "pickup", "drop", "edge_ids"} or stop.get("station_id") not in stations:
-                return fail(f"{tid}: invalid stop {stop}")
-            pickup, drop = stop.get("pickup", 0), stop.get("drop", 0)
-            if type(pickup) is not int or type(drop) is not int or pickup < 0 or drop < 0:
-                return fail(f"{tid}: pickup/drop must be integers >= 0")
-            goal = legs.node_of[stop["station_id"]]
-            if "edge_ids" in stop:
-                path = stop["edge_ids"]
-            else:
-                leg = legs.leg(node, goal, now)
-                if leg is None:
-                    unserved = True
-                    break
-                path = list(leg.edge_ids)
-            for edge_id in path:
-                edge = legs.edges.get(edge_id)
-                if edge is None or edge["from"] != node or edge_id in legs.closed_at(now):
-                    return fail(f"{tid}: invalid or closed edge {edge_id} at minute {now:g}")
-                now += legs.minutes(edge_id)
-                if now > legs.deadline + EPS:
-                    return fail(f"{tid}: deadline exceeded")
-                km += edge["distance_km"]
-                node = edge["to"]
-            if node != goal:
-                return fail(f"{tid}: path does not reach {stop['station_id']}")
-            if drop > load:
-                return fail(f"{tid}: drop exceeds load at {stop['station_id']}")
-            load = load - drop + pickup
-            if load > trucks[tid]["capacity"]:
-                return fail(f"{tid}: capacity exceeded")
-            timelines.append((now, tid, index, stop["station_id"], pickup, drop))
-        timelines.append(("end", tid, km, now, load))
+    if not isinstance(solution["routes"], list):
+        return fail("'routes' must be a list")
 
-    # global replay in time order for station stock
-    stock = {sid: s["available"] for sid, s in stations.items()}
-    visits = sorted((t for t in timelines if t[0] != "end"), key=lambda t: (t[0], t[1], t[2]))
-    for _, tid, _, sid, pickup, drop in visits:
-        if pickup > stock[sid] + drop:
-            return fail(f"{tid}: insufficient stock at {sid}")
-        stock[sid] += drop - pickup
-    ends = [t for t in timelines if t[0] == "end"]
-    unmet = sum(max(0, s["target"] - stock[sid]) for sid, s in stations.items())
+    seen_trucks = set()
+    timelines = []
+    unserved = False
+
+    for route in solution["routes"]:
+        if not isinstance(route, dict) or set(route) != {"truck_id", "stops"}:
+            return fail("route must contain only truck_id and stops")
+        if not isinstance(route["stops"], list):
+            return fail("route stops must be a list")
+
+        truck_id = route["truck_id"]
+        if truck_id not in trucks or truck_id in seen_trucks:
+            return fail(f"unknown or repeated truck {truck_id}")
+        seen_trucks.add(truck_id)
+
+        truck = trucks[truck_id]
+        node = truck["start_node_id"]
+        now = 0.0
+        load = truck["initial_load"]
+        distance_km = 0.0
+
+        for index, stop in enumerate(route["stops"]):
+            if not isinstance(stop, dict):
+                return fail(f"{truck_id}: stop must be a dictionary")
+            if set(stop) - {"station_id", "pickup", "drop"}:
+                return fail(f"{truck_id}: invalid stop fields {stop}")
+            station_id = stop.get("station_id")
+            if station_id not in stations:
+                return fail(f"{truck_id}: unknown station {station_id}")
+
+            pickup = stop.get("pickup", 0)
+            drop = stop.get("drop", 0)
+            if (
+                type(pickup) is not int
+                or type(drop) is not int
+                or pickup < 0
+                or drop < 0
+                or (pickup == 0 and drop == 0)
+            ):
+                return fail(f"{truck_id}: pickup/drop must be non-negative integers")
+
+            goal = legs.node_of[station_id]
+            leg = legs.leg(node, goal)
+            if leg is None:
+                unserved = True
+                break
+
+            now += leg.travel_minutes
+            if now > legs.deadline + EPS:
+                return fail(f"{truck_id}: deadline exceeded")
+
+            distance_km += leg.distance_km
+            node = goal
+
+            if drop > load:
+                return fail(f"{truck_id}: drop exceeds load at {station_id}")
+
+            load = load - drop + pickup
+            if load > truck["capacity"]:
+                return fail(f"{truck_id}: capacity exceeded")
+
+            timelines.append(
+                (now, truck_id, index, station_id, pickup, drop)
+            )
+
+        timelines.append(("end", truck_id, distance_km, now, load))
+
+    # Replay station stock in chronological order.
+    stock = {
+        station_id: station["available"]
+        for station_id, station in stations.items()
+    }
+    visits = sorted(
+        (item for item in timelines if item[0] != "end"),
+        key=lambda item: (item[0], item[1], item[2]),
+    )
+
+    for _, truck_id, _, station_id, pickup, drop in visits:
+        if pickup > stock[station_id] + drop:
+            return fail(f"{truck_id}: insufficient stock at {station_id}")
+        stock[station_id] += drop - pickup
+
+    ends = [item for item in timelines if item[0] == "end"]
+    unmet = sum(
+        max(0, station["target"] - stock[station_id])
+        for station_id, station in stations.items()
+    )
+
     metrics = {
-        "distance_km": sum(e[2] for e in ends),
-        "makespan_minutes": max((e[3] for e in ends), default=0.0),
+        "distance_km": sum(item[2] for item in ends),
+        "makespan_minutes": max((item[3] for item in ends), default=0.0),
         "unmet_target": unmet,
         "final_stock": stock,
     }
-    complete = unmet == 0 and not unserved and all(e[4] == 0 for e in ends)
+
+    complete = (
+        unmet == 0
+        and not unserved
+        and all(item[4] == 0 for item in ends)
+    )
     if not complete:
         errors.append("incomplete: unmet target, unserved stop or van not empty")
+
     return ValidationResult(True, complete, errors, metrics)
