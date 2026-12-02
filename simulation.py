@@ -21,6 +21,9 @@ EPS = 1e-9
 # Temporary pathfinding stub (same tie-breaking as the evaluator's router)
 # --------------------------------------------------------------------------
 def fastest_path(case, source, target, closed=frozenset()):
+    """Uniform-Cost Search: expands the cheapest node first by g(n) = travel
+    minutes (ties broken by km), skipping closed edges. Returns
+    (edge_ids, minutes, km) or None if the target is unreachable."""
     period = case["period"]
     outgoing = defaultdict(list)
     for e in case["edges"]:
