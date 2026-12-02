@@ -1,0 +1,175 @@
+{
+  "methods": {
+    "reference_explicit": {
+      "easy": {
+        "cases": 331,
+        "complete": 331,
+        "incomplete": 0,
+        "errors": 0,
+        "completion_rate": 1.0,
+        "mean_distance_km_complete": 18.3897583081571,
+        "mean_makespan_minutes_complete": 24.987250755287008,
+        "mean_runtime_ms_complete": 1.0256731114737139
+      },
+      "edge": {
+        "cases": 9,
+        "complete": 9,
+        "incomplete": 0,
+        "errors": 0,
+        "completion_rate": 1.0,
+        "mean_distance_km_complete": 2.9555555555555557,
+        "mean_makespan_minutes_complete": 5.333333333333333,
+        "mean_runtime_ms_complete": 0.24921111051096684
+      },
+      "hard": {
+        "cases": 330,
+        "complete": 330,
+        "incomplete": 0,
+        "errors": 0,
+        "completion_rate": 1.0,
+        "mean_distance_km_complete": 216.45775757575757,
+        "mean_makespan_minutes_complete": 112.09590909090909,
+        "mean_runtime_ms_complete": 112.3339581820994
+      },
+      "medium": {
+        "cases": 330,
+        "complete": 330,
+        "incomplete": 0,
+        "errors": 0,
+        "completion_rate": 1.0,
+        "mean_distance_km_complete": 71.80281818181818,
+        "mean_makespan_minutes_complete": 61.82754545454546,
+        "mean_runtime_ms_complete": 11.82576000036065
+      },
+      "all": {
+        "cases": 1000,
+        "complete": 1000,
+        "incomplete": 0,
+        "errors": 0,
+        "completion_rate": 1.0,
+        "mean_distance_km_complete": 101.2396,
+        "mean_makespan_minutes_complete": 65.71352,
+        "mean_runtime_ms_complete": 41.31444770010421
+      }
+    },
+    "team": {
+      "easy": {
+        "cases": 331,
+        "complete": 331,
+        "incomplete": 0,
+        "errors": 0,
+        "completion_rate": 1.0,
+        "mean_distance_km_complete": 10.197099697885196,
+        "mean_makespan_minutes_complete": 15.706888217522659,
+        "mean_runtime_ms_complete": 5.23244561975698
+      },
+      "edge": {
+        "cases": 9,
+        "complete": 9,
+        "incomplete": 0,
+        "errors": 0,
+        "completion_rate": 1.0,
+        "mean_distance_km_complete": 2.9555555555555557,
+        "mean_makespan_minutes_complete": 5.333333333333333,
+        "mean_runtime_ms_complete": 0.9766444434515305
+      },
+      "hard": {
+        "cases": 330,
+        "complete": 330,
+        "incomplete": 0,
+        "errors": 0,
+        "completion_rate": 1.0,
+        "mean_distance_km_complete": 80.95103030303031,
+        "mean_makespan_minutes_complete": 54.18390909090909,
+        "mean_runtime_ms_complete": 738.6195772733172
+      },
+      "medium": {
+        "cases": 330,
+        "complete": 330,
+        "incomplete": 0,
+        "errors": 0,
+        "completion_rate": 1.0,
+        "mean_distance_km_complete": 28.83387878787879,
+        "mean_makespan_minutes_complete": 31.293363636363637,
+        "mean_runtime_ms_complete": 130.9886163627997
+      },
+      "all": {
+        "cases": 1000,
+        "complete": 1000,
+        "incomplete": 0,
+        "errors": 0,
+        "completion_rate": 1.0,
+        "mean_distance_km_complete": 39.63086,
+        "mean_makespan_minutes_complete": 33.45448,
+        "mean_runtime_ms_complete": 288.7114332000492
+      }
+    }
+  },
+  "paired_explicit_comparison": {
+    "easy": {
+      "paired_complete_cases": 331,
+      "distance_km": {
+        "team_total": 3375.2400000000002,
+        "reference_total": 6087.01,
+        "reduction_percent": 44.55011573826887
+      },
+      "makespan_minutes": {
+        "team_total": 5198.98,
+        "reference_total": 8270.78,
+        "reduction_percent": 37.14039062821162
+      }
+    },
+    "edge": {
+      "paired_complete_cases": 9,
+      "distance_km": {
+        "team_total": 26.6,
+        "reference_total": 26.6,
+        "reduction_percent": 0.0
+      },
+      "makespan_minutes": {
+        "team_total": 48.0,
+        "reference_total": 48.0,
+        "reduction_percent": 0.0
+      }
+    },
+    "hard": {
+      "paired_complete_cases": 330,
+      "distance_km": {
+        "team_total": 26713.84,
+        "reference_total": 71431.06,
+        "reduction_percent": 62.601926948865106
+      },
+      "makespan_minutes": {
+        "team_total": 17880.69,
+        "reference_total": 36991.65,
+        "reduction_percent": 51.66290230362799
+      }
+    },
+    "medium": {
+      "paired_complete_cases": 330,
+      "distance_km": {
+        "team_total": 9515.18,
+        "reference_total": 23694.93,
+        "reduction_percent": 59.84297062704975
+      },
+      "makespan_minutes": {
+        "team_total": 10326.81,
+        "reference_total": 20403.09,
+        "reduction_percent": 49.38604887789056
+      }
+    },
+    "all": {
+      "paired_complete_cases": 1000,
+      "distance_km": {
+        "team_total": 39630.86,
+        "reference_total": 101239.6,
+        "reduction_percent": 60.85438899403001
+      },
+      "makespan_minutes": {
+        "team_total": 33454.48,
+        "reference_total": 65713.52,
+        "reduction_percent": 49.0904154883196
+      }
+    }
+  }
+}
