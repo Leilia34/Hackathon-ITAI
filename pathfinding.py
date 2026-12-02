@@ -15,15 +15,14 @@ Conventions (agreed contract, keep stable for allocation/optimization/simulation
 """
 
 from collections import defaultdict
-from dataclasses import dataclass
+from typing import NamedTuple
 from heapq import heappop, heappush
 from math import inf
 
 COST_MODES = ("time", "distance")
 
 
-@dataclass(frozen=True)
-class PathResult:
+class PathResult(NamedTuple):
     edge_ids: tuple
     distance_km: float
     travel_minutes: float
@@ -46,9 +45,13 @@ class PathFinder:
 
     def find(self, start, goal, closed_edges=(), cost_mode="time"):
         if cost_mode not in COST_MODES:
-            raise ValueError(f"cost_mode must be one of {COST_MODES}, got {cost_mode!r}")
+            raise ValueError(
+                f"cost_mode must be one of {COST_MODES}, got {cost_mode!r}"
+            )
         if start not in self.nodes or goal not in self.nodes:
-            raise ValueError(f"Unknown node: {start if start not in self.nodes else goal}")
+            raise ValueError(
+                f"Unknown node: {start if start not in self.nodes else goal}"
+            )
         closed = frozenset(closed_edges)
         key = (start, goal, closed, cost_mode)
         if key not in self._cache:
