@@ -5,6 +5,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import sys
+from typing import NamedTuple
 
 from benchmarks_v2.benchmark import evaluate, greedy, validate_case, parse_routes
 
@@ -33,6 +34,46 @@ def check_solution(case, solution, *, explicit_paths=False):
                     raise ValueError(f"{truck_id}: stop {i} is missing edge_ids")
 
 
+class _OptimizerPath(NamedTuple):
+    """Adapter: optimizer's legacy order is (edges, minutes, km)."""
+    edge_ids: tuple
+    travel_minutes: float
+    distance_km: float
+
+
+def optimize_with_team_paths(case, solution):
+    from optimization import optimize
+    from pathfinding import PathFinder
+
+    finder = PathFinder(case)
+
+    def path(origin, destination):
+        result = finder.find(origin, destination, cost_mode="time")
+        if result is None:
+            return None
+        return _OptimizerPath(result.edge_ids, result.travel_minutes,
+                              result.distance_km)
+
+    return optimize(case, solution, path=path)
+
+
+def normalize_simulation_result(result):
+    """Accept the detailed simulator or the agreed two-value interface."""
+    if isinstance(result, dict):
+        if not {"solution", "reroutes"}.issubset(result):
+            raise ValueError("Simulation result is missing solution or reroutes")
+        solution, log = result["solution"], result["reroutes"]
+    elif isinstance(result, tuple) and len(result) == 2:
+        solution, log = result
+    else:
+        raise ValueError("Expected a simulation result dictionary or a pair")
+    if isinstance(log, list):
+        log = {"reroutes": log}
+    if not isinstance(log, dict) or set(log) != {"reroutes"} or not isinstance(log["reroutes"], list):
+        raise ValueError("Expected reroute log in the form {'reroutes': [...]}")
+    return solution, log
+
+
 def solve(case, *, allocator=None, optimizer=None, simulator=None):
     """Return (solution, reroute log, evaluation) using the team modules.
 
@@ -44,8 +85,7 @@ def solve(case, *, allocator=None, optimizer=None, simulator=None):
         from allocation import allocate
         allocator = allocate
     if optimizer is None:
-        from optimization import optimize
-        optimizer = optimize
+        optimizer = optimize_with_team_paths
     if simulator is None:
         from simulation import simulate
         simulator = simulate
@@ -56,10 +96,10 @@ def solve(case, *, allocator=None, optimizer=None, simulator=None):
     check_solution(case, initial)
     optimized = optimizer(deepcopy(planning_case), deepcopy(initial))
     check_solution(case, optimized)
-    solution, reroute_log = simulator(deepcopy(case), deepcopy(optimized))
+    solution, reroute_log = normalize_simulation_result(
+        simulator(deepcopy(case), deepcopy(optimized))
+    )
     check_solution(case, solution, explicit_paths=True)
-    if not isinstance(reroute_log, dict) or set(reroute_log) != {"reroutes"} or not isinstance(reroute_log["reroutes"], list):
-        raise ValueError("Expected reroute log in the form {'reroutes': [...]}")
     evaluation = evaluate(case, solution)
     return solution, reroute_log, evaluation
 

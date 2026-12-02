@@ -204,9 +204,9 @@ class CrossCheckWithEvaluator(unittest.TestCase):
         checked = 0
         for path in sample:
             case = benchmark.read_json(path)
+            case["events"] = []  # Compare static planning only
             solution = allocate(case)
             ours = validate(case, solution)
-
             # The evaluator/simulation layer is responsible for generating paths.
             # This check is retained for cases where the benchmark accepts
             # station-only stops and computes their paths itself.
