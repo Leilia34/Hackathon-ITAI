@@ -1,7 +1,6 @@
 """Local search for scooter rebalancing routes."""
 
 from collections import defaultdict
-from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
 from heapq import merge
@@ -94,34 +93,6 @@ def _fleet_metrics(evaluations, current, target):
     return RouteMetrics(makespan, distance, total_time)
 
 
-def _normalize_stocks(current, target):
-    stations = current.keys() | target.keys()
-    current = {station: current.get(station, 0) for station in stations}
-    target = {station: target.get(station, 0) for station in stations}
-    if any(stock < 0 for stock in current.values()) or any(stock < 0 for stock in target.values()):
-        raise ValueError("Station stocks must be nonnegative")
-    return current, target
-
-
-def evaluate_solution(sol, current, target, van_starts, cap, leg_cost):
-    """Return metrics for feasible routes, or None for infeasible routes.
-
-    leg_cost(origin, destination, departure) returns (travel_time, distance)
-    along one path, or None for an unreachable destination. Stops take no
-    service time. Routes finish at their last stop and do not return to a depot.
-    """
-    if cap < 0:
-        raise ValueError("Capacity must be nonnegative")
-    if sol.leftover or set(sol.plan) - set(range(len(van_starts))):
-        return None
-    current, target = _normalize_stocks(current, target)
-    evaluations = {
-        van: _evaluate_route(sol.plan.get(van, ()), start, cap, leg_cost, van)
-        for van, start in enumerate(van_starts)
-    }
-    return _fleet_metrics(evaluations, current, target)
-
-
 def _intra_route_moves(routes):
     for van, route in routes.items():
         for start in range(len(route)):
@@ -160,60 +131,6 @@ def _transfer_moves(routes):
             starts_by_load[load].append(end)
 
 
-def _build_solution(routes, starts, evaluations):
-    from allocation import Solution, Van
-
-    vans = []
-    for van, start in starts.items():
-        route = routes[van]
-        position = route[-1]["station"] if route else start
-        vans.append(Van(van, position, time=evaluations[van].time, route=route))
-    return Solution(routes, vans, {})
-
-
-def optimize_allocation(
-    sol, current, target, van_starts, cap, leg_cost, *,
-    max_candidates=5_000, time_dependent=False,
-):
-    """Return the best feasible Solution, or sol itself without improvement.
-
-    See evaluate_solution for the leg_cost callback and route timing model.
-    Pass the same travel-time model to allocate so its stored times agree
-    with the initial metrics. Evaluate both solutions to report distance.
-
-    The graph and traffic model must be stable for this call. Set time_dependent
-    when leg_cost depends on departure time. The cache is discarded after this
-    call, so a later call observes changed road or traffic conditions.
-    """
-    from allocation import validate
-
-    starts = dict(enumerate(van_starts))
-    if cap < 0 or sol.plan.keys() - starts.keys():
-        raise ValueError("Invalid capacity or missing van start")
-    if sol.leftover:
-        raise ValueError("The initial allocation has unresolved imbalances")
-
-    current, target = _normalize_stocks(current, target)
-    try:
-        validate(sol, current, target, van_starts, cap)
-    except AssertionError as error:
-        raise ValueError("The initial allocation failed allocation.validate") from error
-
-    def accepted(routes, evaluations):
-        candidate = _build_solution(routes, starts, evaluations)
-        try:
-            return validate(candidate, current, target, van_starts, cap)
-        except AssertionError:
-            return False
-
-    routes = {van: list(sol.plan.get(van, ())) for van in starts}
-    improved, evaluations = _search(
-        routes, starts, current, target, cap, leg_cost, max_candidates,
-        time_dependent=time_dependent, accepted=accepted,
-    )
-    return _build_solution(deepcopy(improved), starts, evaluations) if improved is not None else sol
-
-
 def optimize(case, solution, *, path=None, max_candidates=5_000):
     """Improve a benchmarks_v2 stop plan for the planning snapshot.
 
@@ -221,11 +138,13 @@ def optimize(case, solution, *, path=None, max_candidates=5_000):
     makespan, subject to the case deadline. The limit is fixed throughout
     the search and applies before any future road closures occur.
 
-    path(origin_node, destination_node) returns (edge_ids, minutes, km)
-    on one path, or None. The default uses the benchmark RoadGraph. The
-    simulation step supplies explicit paths after optimization.
+    By default the team find_path wrapper supplies path costs. A custom
+    path(origin_node, destination_node) may return a PathResult, a legacy
+    (edge_ids, minutes, km) tuple, or None. The simulation step supplies
+    explicit paths for changed stop plans.
     """
-    from benchmarks_v2.benchmark import EPS, RoadGraph, parse_routes, validate_case
+    from benchmarks_v2.benchmark import EPS, parse_routes, validate_case
+    from pathfinding import find_path
 
     planning_case = {**case, "events": []}
     validate_case(planning_case)
@@ -236,11 +155,21 @@ def optimize(case, solution, *, path=None, max_candidates=5_000):
     station_keys = {sid: (sid, station["node_id"]) for sid, station in stations.items()}
     current = {station_keys[sid]: station["available"] for sid, station in stations.items()}
     target = {station_keys[sid]: station["target"] for sid, station in stations.items()}
-    get_path = RoadGraph(planning_case).path if path is None else path
+    @lru_cache(maxsize=32_768)
+    def leg_cost(origin_node, destination_node):
+        result = (
+            find_path(planning_case, origin_node, destination_node, cost_mode="time")
+            if path is None else path(origin_node, destination_node)
+        )
+        if result is None:
+            return None
+        if hasattr(result, "travel_minutes"):
+            return result.travel_minutes, result.distance_km
+        _, minutes, distance = result
+        return minutes, distance
 
-    def leg_cost(origin, destination, departure):
-        result = get_path(origin[1], destination[1])
-        return None if result is None else (result[1], result[2])
+    def stop_cost(origin, destination, departure):
+        return leg_cost(origin[1], destination[1])
 
     routes = {
         truck: [
@@ -253,8 +182,8 @@ def optimize(case, solution, *, path=None, max_candidates=5_000):
         ]
         for truck in starts
     }
-    improved, _ = _search(
-        routes, starts, current, target, 10, leg_cost, max_candidates,
+    improved = _search(
+        routes, starts, current, target, 10, stop_cost, max_candidates,
         deadline=case["deadline_minutes"] + EPS,
         makespan_growth=MAX_PLANNED_MAKESPAN_GROWTH, time_tolerance=EPS,
     )
@@ -281,21 +210,13 @@ def optimize(case, solution, *, path=None, max_candidates=5_000):
 
 def _search(
     best_routes, starts, current, target, cap, leg_cost, max_candidates, *,
-    deadline=inf, time_dependent=False, accepted=None,
-    makespan_growth=None, time_tolerance=0.0,
+    deadline=inf, makespan_growth=None, time_tolerance=0.0,
 ):
     if max_candidates < 0:
         raise ValueError("Candidate budget must be nonnegative")
 
-    @lru_cache(maxsize=32_768)
-    def cached_leg(origin, destination, departure):
-        return leg_cost(origin, destination, departure)
-
-    def cost_at(origin, destination, departure):
-        return cached_leg(origin, destination, departure if time_dependent else 0.0)
-
     evaluations = {
-        van: _evaluate_route(route, starts[van], cap, cost_at, van, deadline)
+        van: _evaluate_route(route, starts[van], cap, leg_cost, van, deadline)
         for van, route in best_routes.items()
     }
     best_metrics = _fleet_metrics(evaluations, current, target)
@@ -325,11 +246,9 @@ def _search(
                 remaining -= 1
                 candidate = evaluations.copy()
                 for van, route in move.items():
-                    candidate[van] = _evaluate_route(route, starts[van], cap, cost_at, van, deadline)
+                    candidate[van] = _evaluate_route(route, starts[van], cap, leg_cost, van, deadline)
                 metrics = _fleet_metrics(candidate, current, target)
                 if metrics is None or not metrics.improves(next_metrics):
-                    continue
-                if accepted is not None and not accepted({**best_routes, **move}, candidate):
                     continue
                 next_routes, next_evaluations, next_metrics = move, candidate, metrics
 
@@ -339,4 +258,4 @@ def _search(
         evaluations, best_metrics = next_evaluations, next_metrics
         changed = True
 
-    return (best_routes if changed else None), evaluations
+    return best_routes if changed else None
