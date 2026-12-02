@@ -1,0 +1,147 @@
+{
+  "routes": [
+    {
+      "truck_id": "v0",
+      "stops": [
+        {
+          "station_id": "s017",
+          "pickup": 2
+        },
+        {
+          "station_id": "s012",
+          "drop": 2
+        },
+        {
+          "station_id": "s007",
+          "pickup": 3
+        },
+        {
+          "station_id": "s003",
+          "drop": 3
+        },
+        {
+          "station_id": "s008",
+          "pickup": 4
+        },
+        {
+          "station_id": "s001",
+          "drop": 4
+        },
+        {
+          "station_id": "s016",
+          "pickup": 1
+        },
+        {
+          "station_id": "s013",
+          "drop": 1
+        },
+        {
+          "station_id": "s004",
+          "pickup": 1
+        },
+        {
+          "station_id": "s013",
+          "drop": 1
+        }
+      ]
+    },
+    {
+      "truck_id": "v1",
+      "stops": [
+        {
+          "station_id": "s005",
+          "pickup": 5
+        },
+        {
+          "station_id": "s012",
+          "drop": 5
+        },
+        {
+          "station_id": "s005",
+          "pickup": 1
+        },
+        {
+          "station_id": "s001",
+          "drop": 1
+        },
+        {
+          "station_id": "s000",
+          "pickup": 4
+        },
+        {
+          "station_id": "s006",
+          "drop": 4
+        },
+        {
+          "station_id": "s016",
+          "pickup": 1
+        },
+        {
+          "station_id": "s011",
+          "drop": 1
+        },
+        {
+          "station_id": "s010",
+          "pickup": 1
+        },
+        {
+          "station_id": "s013",
+          "drop": 1
+        },
+        {
+          "station_id": "s004",
+          "pickup": 3
+        },
+        {
+          "station_id": "s015",
+          "drop": 3
+        }
+      ]
+    },
+    {
+      "truck_id": "v2",
+      "stops": [
+        {
+          "station_id": "s018",
+          "pickup": 10
+        },
+        {
+          "station_id": "s012",
+          "drop": 10
+        },
+        {
+          "station_id": "s014",
+          "pickup": 3
+        },
+        {
+          "station_id": "s003",
+          "drop": 3
+        },
+        {
+          "station_id": "s009",
+          "pickup": 3
+        },
+        {
+          "station_id": "s011",
+          "drop": 3
+        },
+        {
+          "station_id": "s016",
+          "pickup": 4
+        },
+        {
+          "station_id": "s019",
+          "drop": 4
+        },
+        {
+          "station_id": "s004",
+          "pickup": 2
+        },
+        {
+          "station_id": "s002",
+          "drop": 2
+        }
+      ]
+    }
+  ]
+}
