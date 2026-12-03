@@ -120,6 +120,28 @@ The reported run has zero incomplete cases and zero errors. The team reports a s
 
 The full comparison metrics above are reported by the team for the stated revision; the paired raw CSV was not available during this README update. To reproduce them, run the comparison commands above. Keep the full-run `metrics.csv`, `summary.json`, analysis tables, charts and tested revision together when archiving results. Do not mix the separate allocation-versus-optimization experiment with the full team-versus-reference comparison.
 
+### Optimization Ablation Study
+
+To isolate the contribution of Hill Climbing, we compared the initial greedy allocation against the optimized allocation on all 1,000 benchmark scenarios, using the same simulation module and independent evaluator.
+
+| Metric | Before Optimization | After Optimization | Improvement |
+| --- | ---: | ---: | ---: |
+| Completed cases | 1000/1000 | 1000/1000 | — |
+| Average distance | 44.89 km | 39.63 km | 11.72% |
+| Average makespan | 35.29 min | 33.45 min | 5.21% |
+
+- No execution errors or incomplete solutions.
+- No violations of the planned makespan growth constraint.
+- No detected influence of future closure events on initial allocation.
+- Maximum search budget: 5,000 candidates.
+
+In 58 scenarios (5.8%), the executed makespan increased by more than 5% relative to the unoptimized solution. This highlights the limitations of static optimization under dynamic road conditions.
+
+Full experimental results:
+- [Per-case results](optimization_benchmarks/benchmark_results_final.csv)
+- [Summary](optimization_benchmarks/benchmark_results_final.summary.json)
+- [Reproduction script](optimization_benchmarks/benchmark_optimization.py)
+
 ### Verification and demonstration
 
 The supplied integrated source files were checked against the shared benchmark archive:
