@@ -2,6 +2,8 @@
 
 A modular Python solver for redistributing scooters from surplus stations to deficit stations using capacity-constrained vans on a directed, weighted road graph. The primary objective is to reduce total driving distance while respecting station stocks, vehicle capacity, deadlines and road closures. We also report makespan, the time when the last van finishes its route.
 
+Team **Now I'm SSAD** — ITAI Hackathon, December 2026.
+
 ## Architecture
 
 ```text
@@ -18,12 +20,12 @@ pathfinding.py supplies travel costs and paths to all three algorithm stages.
 | Module | Method / responsibility |
 | --- | --- |
 | `allocation.py` | Capacity-aware greedy heuristic; assigns pickup/drop quantities and stop order using fastest feasible paths. |
-| `optimization.py` | Hill Climbing over route reversals, stop relocation, route swaps and zero-net-load segment transfers. Minimizes distance with a planned makespan growth limit of 5% over the initial plan and the case deadline. Candidate budget: 5,000 by default. |
+| `optimization.py` | Hill Climbing over route reversals, stop relocation, route swaps and zero-net-load segment transfers. Minimizes distance with a planned makespan growth limit of 5% over the initial plan and the case deadline. Candidate budget: up to 5,000 by default. |
 | `pathfinding.py` | Cached Dijkstra / uniform-cost search on directed roads; fastest path by default, with distance as a tie-breaker; also supports distance-first search. |
 | `simulation.py` | Event-driven simulation using a priority queue; applies closures at their scheduled times and recalculates affected remaining paths at nodes. |
 | `main.py` | Integration, interface adaptation, input/output and independent evaluation. |
 | `test_integration.py` | Isolated interface tests and real-pipeline edge-case tests. |
-| `run_benchmarks.py` | Batch evaluation, metrics, errors and reproducibility metadata. |
+| `run_benchmarks.py` | Batch evaluation, per-case metrics, errors and aggregate summaries. |
 | `analyze_results.py` | Grouped statistics, paired comparisons and charts. |
 | `benchmarks_v2/` | Shared benchmark cases, reference greedy solver and independent evaluator. |
 | `vizualizator.html` | Shared browser-based visualizer; see `VIZUALIZATOR_GUIDE.md`. |
@@ -96,16 +98,44 @@ Outputs in `results/compare/`:
 
 - `metrics.csv`: one row per case and method, including errors, incomplete solutions, runtime and logged reroutes.
 - `summary.json`: completion, aggregate metrics and paired reductions.
-- `run_metadata.json`: Git revision (if available), source/case hashes and execution environment.
 - `analysis/`: `method_summary.csv`, `paired_comparison.csv`, `analysis_summary.json` and PNG charts.
 
 Use `--save-solutions` if individual solution JSONs are required; use `--no-plots` with the analysis script to generate statistics without Matplotlib. For rerouting counts, use `logged_reroutes`, not the official evaluator's automatic-rerouting counter for explicit paths. Runtime includes evaluation and the reference path conversion; it is not a pure algorithm-runtime comparison.
 
-Final comparison figures must be taken from a reproducible run on the final integrated revision, not preliminary local experiments.
+Record the tested revision (`git rev-parse HEAD`), working-tree status, Python version and execution environment alongside the results. The supplied benchmark runner does not generate a metadata file automatically.
+
+## Experimental results
+
+The team's defense presentation reports the following results for revision `2e564a7`, using all 1,000 shared cases and the explicit-path comparison protocol described above.
+
+| Metric | Reference greedy (explicit) | Team solver | Change |
+| --- | ---: | ---: | ---: |
+| Completed cases | 1,000/1,000 | 1,000/1,000 | — |
+| Completion rate | 100% | 100% | — |
+| Mean total distance per case | 101.2 km | 39.6 km | 60.9% reduction |
+| Mean makespan | 65.7 min | 33.5 min | 49.1% reduction |
+| Mean pipeline runtime | 41 ms | 289 ms | Higher computation cost |
+
+The reported run has zero incomplete cases and zero errors. The team reports a shorter total distance in 989 cases and a lower makespan in 977 cases; all nine edge cases have the same distance and makespan as the reference. Reductions are computed from unrounded paired totals, not rounded table entries. These findings are specific to the shared corpus and do not imply global optimality. Runtime depends on hardware and includes evaluation and reference route conversion.
+
+The full comparison metrics above are reported by the team for the stated revision; the paired raw CSV was not available during this README update. To reproduce them, run the comparison commands above. Keep the full-run `metrics.csv`, `summary.json`, analysis tables, charts and tested revision together when archiving results. Do not mix the separate allocation-versus-optimization experiment with the full team-versus-reference comparison.
+
+### Verification and demonstration
+
+The supplied integrated source files were checked against the shared benchmark archive:
+
+| Check | Result |
+| --- | --- |
+| Team unit and integration tests | 35/35 passed |
+| Shared benchmark tests | 12/12 passed |
+| Explicit-path comparison on the nine edge cases | 9/9 completed by each method, no errors |
+| `edge_closure_detour` team demo | Complete; 4.90 km; 8.00 min; 0 unmet target; 1 logged reroute |
+
+For this demonstration, the van reaches node `X` at minute 2 and changes its remaining path to `X_C`, `C_D` after a closure. The independent evaluator validates the actual explicit route; the reroute log separately records the reactive decision.
 
 ## Limitations
 
-Greedy allocation and Hill Climbing do not guarantee global optimality or success on arbitrary inputs. The optimization makespan bound applies to the static planning snapshot, not the actual post-closure execution. The simulator replans roads to the next planned stop rather than reallocating scooter tasks between vans when a road becomes unreachable. Incomplete or invalid solutions must be reported, not discarded from completion statistics.
+Greedy allocation and Hill Climbing do not guarantee global optimality or success on arbitrary inputs. The optimization makespan bound applies to the static planning snapshot, not the actual post-closure execution. The simulator replans roads to the next planned stop rather than reallocating scooter tasks between vans when a road becomes unreachable. The optimizer assumes the benchmark contract of initially empty vans with capacity 10. A fully disconnected destination or an exhausted deadline may cause an incomplete solution or an error. Incomplete or invalid solutions must be reported, not discarded from completion statistics.
 
 ## Contributions
 
@@ -119,4 +149,7 @@ Greedy allocation and Hill Climbing do not guarantee global optimality or succes
 
 ## Acknowledgements
 
-The shared `benchmarks_v2` dataset, evaluator, reference greedy and browser visualizer are reused external team/course resources. Their original authors should be credited explicitly in the final submission. See `uniform_rules_for_everyone.txt` and `VIZUALIZATOR_GUIDE.md` for the shared comparison conventions and visualization instructions.
+- **Team Всемогущие:** shared `benchmarks_v2` dataset, independent evaluator and reference greedy solver.
+- **Team SOS:** browser-based visualizer used in the live demo.
+
+The team implementation performs allocation, optimization, pathfinding and dynamic replanning independently. The shared visualizer replays the computed solution. See `uniform_rules_for_everyone.txt` and `VIZUALIZATOR_GUIDE.md` for comparison conventions and visualization instructions.
