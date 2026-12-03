@@ -1,0 +1,20 @@
+{
+  "cases": 1000,
+  "paired_complete_cases": 1000,
+  "initial_complete": 1000,
+  "optimized_complete": 1000,
+  "future_events_changed_allocation": 0,
+  "dynamic_makespan_growth_over_5_percent": 58,
+  "max_candidates": 5000,
+  "failed_cases": [],
+  "distance_km": {
+    "initial_mean": 44.890409999999996,
+    "optimized_mean": 39.63086,
+    "aggregate_reduction_percent": 11.716422282621156
+  },
+  "makespan_minutes": {
+    "initial_mean": 35.29327,
+    "optimized_mean": 33.454480000000004,
+    "aggregate_reduction_percent": 5.210030127556879
+  }
+}
